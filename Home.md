@@ -36,7 +36,9 @@ How to reproduce?
 
 # Log
 
-1st Try, I really do not know what `cvsimport` is doing.  It takes ages and hundred of thousands `fork()`s to run:
+## 1st Try
+
+I really do not know what `cvsimport` is doing.  It takes ages and hundred of thousands `fork()`s to run:
 
 ```
 git cvsimport -d :pserver:cvs@cvs.fefe.de:/cvs -A dietlibc.authors -C dietlibc -r cvs -k dietlibc
@@ -88,4 +90,69 @@ Writing objects: 100% (18350/18350), done.
 Total 18350 (delta 13026), reused 15296 (delta 11006)
 ```
 
-FAIL! Due to this `i18n.commitencoding` - no trace why and where the problem sits, so the result is plain garbage.
+FAIL! Due to this `i18n.commitencoding` - no trace why and where the problem sits, so the result is plain garbage.  And reading about `i18n.commitencoding` does not help much, either.
+
+- How to apply this in this situation?
+- Nope, I do not `git config --global i18n.commitencoding iso8851-1` or likewise for sure.  (I do not even know if this is the correct setting!)
+- So this must be done after `git init`.  But how to do this with `git cvsimport`?  No option found for this.  Again.  Sigh.
+
+Well, the only good thing with this is, that `git` isn't mute, as usual, but openly telling about this shit-in shit-out situation.  So at least you do not fall in the trap to assume that everything is OK until finding out otherwise some decades later.
+
+
+## 2nd try
+
+One sign of insanity is to repeat the same thing over and over and expect a different outcome.  Hence back off a bit and try some other approach.
+
+`man git-cvsimport` shows a `-P <cvsps-output-file>`.  Nice idea.  So to experiment without beating FEFE's CVS server into death, I first gather the cvsps output and then do all experiments locally.  Afterwards redo it one again directly, just to see, if the result can really be reproduced.  Sounds like a plan.
+
+So reading `man cvsps`.  WTF?  It does not enlighten me the slightest how to invoke it.  Really, not even a single bit!  So querying the omniscient trash heap (AKA Google).  Nothing.  Again, the information found even makes it worse.  All examples are either outdated or do not fit to my problem or version of `cvsps` (well, I only run "Ubuntu 16.04 LTS", which is far too ancient much too advanced at the same time!).  It's like the hydra.  You try to get rid of one problem and the only effect is, that you now have 2 problems.  Or more.
+
+I even read http://www.oak.homeunix.org/~marcel/blog/2009/06/03/tracking-cvs-with-git-using-cvs2git but did not grok a single bit what was written there.  Well, I understand each word he has written, but I do not understand how to follow this example, how to invoke cvs2git correctly in that sense and so on.  Where is the log?  Where is an example session?  4 hours each day?  WTF?
+
+Hence back of a second time and wrap cvsps.  Yeah, just let `git` tell us how to invoke this shit.
+
+    a() { sudo mv -v --backup=t "$1" "$1.off"; }; a `which cvsps`
+    echo $'#!/bin/bash\n\nprintargs "$@"; exit 1\n' > ~/bin/cvsps; chmod +x ~/bin/cvsps
+    hash -r; which cvsps; cvsps
+
+Looks nice (note that `printargs` is one of my programs just to dump an invocation):
+
+    '/usr/bin/cvsps' -> '/usr/bin/cvsps.off'
+    /home/tino/bin/cvsps
+    uid	1000
+    euid	1000
+    gid	1000
+    egid	1000
+    arg0:	$'printargs'
+
+OK, do it again, Sam:
+
+    mkdir x; cd x; touch dietlibc.authors;
+    git cvsimport -d :pserver:cvs@cvs.fefe.de:/cvs -A dietlibc.authors -C dietlibc -r cvs -k dietlibc
+
+Huh, no, WTF?  Something is stealing `stdout` here (the idea behind `printargs` is to be able to reproduce the arguments like in `savedargs="$(printargs something 2>/dev/null)"`, so all diagnosics goes to `stderr` while the important part goes to `stdout` - which is missing in following output):
+
+    uid	1000
+    euid	1000
+    gid	1000
+    egid	1000
+    arg0:	
+    arg1:	
+    arg2:	
+    arg3:	
+    arg4:	
+    arg5:	
+    arg6:	
+    arg7:	
+    arg8:	
+
+But the fix is easy in that case:
+
+    echo $'#!/bin/bash\n\nprintargs "$@" >&2; exit 1\n' > ~/bin/cvsps; chmod +x ~/bin/cvsps
+
+Note that this also gives me the impression, that `cvsps` might output the export data to `stdout` - something which is not told in the manual page!  Reading the manpage again, carefully, reveals even a bigger WTF than before:
+
+> --test-log <captured cvs log file>
+>   for testing changes, you can capture cvs log output, then test against this captured file instead of hammering some poor CVS server
+
+Well, yeah, you guess it, what's missing:  No word about what a `cvs log output` is, or how to capture this.  Really.  It just does not tell anything, not a single trace of information about this subject is present in the man pages.  Nor on the web.  Sigh.  (Nope, I do not want to be a Jedi, ever, even that everything seems to be use-the-source-luke and I am capable of using it.  I simply do not want to, because I do not think this is the right way to go.)
