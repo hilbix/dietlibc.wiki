@@ -277,3 +277,7 @@ Which exposes a bug in my implementation of `cached.sh`:
 Another FAIL (well, due to myself), so I need to write a better caching method before doing this here.
 
 For now I have to stop, because I am out of time and have to get elsewhere.
+
+# 3rd Try
+
+T.B.D.
