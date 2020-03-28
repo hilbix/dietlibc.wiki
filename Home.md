@@ -25,7 +25,7 @@ How to reproduce?
 
 - Create the repository like this:
 
-      git confing --global i18n.commitencoding
+      git config --global i18n.commitencoding
       cat <<EOF >dietlibc.authors
       T.B.D.
       EOF
